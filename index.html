@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>오늘 뭐 먹지? | 저녁 메뉴 룰렛</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f5f8ff;
+    color: #24324b;
+    margin: 0;
+    padding: 20px;
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+}
+
+h1 {
+    text-align: center;
+    color: #324E90;
+}
+
+.subtitle {
+    text-align: center;
+    color: #607087;
+}
+
+.card {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    margin: 20px 0;
+    box-shadow: 0 3px 12px #22335515;
+}
+
+h2 {
+    font-size: 19px;
+}
+
+.options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.options label {
+    cursor: pointer;
+}
+
+.wheel-container {
+    max-width: 320px;
+    margin: 20px auto;
+    text-align: center;
+}
+
+.pointer {
+    color: #e44;
+    font-size: 30px;
+}
+
+canvas {
+    width: 100%;
+    display: block;
+}
+
+button, .map-link {
+    background: #324E90;
+    color: white;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 16px;
+    text-decoration: none;
+    display: inline-block;
+}
+
+button:hover, .map-link:hover {
+    background: #24396d;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.center {
+    text-align: center;
+}
+
+.result {
+    color: #324E90;
+    font-size: 23px;
+    font-weight: bold;
+    margin-top: 20px;
+}
+
+.map-links {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 15px;
+}
+
+.map-link {
+    font-size: 14px;
+}
+
+.map-links[hidden] {
+    display: none;
+}
+
+input[type="number"] {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #bcccdc;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+.calculator {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+.calculator label {
+    display: block;
+}
+
+.calculator input {
+    margin-top: 8px;
+}
+
+#history {
+    line-height: 1.9;
+}
+
+.map-description {
+    font-size: 14px;
+    color: #607087;
+    margin-top: 12px;
+}
+
+@media(max-width: 400px) {
+
+    .options {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .calculator {
+        grid-template-columns: 1fr;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🍽️ 오늘 뭐 먹지?</h1>
+
+<p class="subtitle">
+저녁 메뉴 고민은 룰렛에게 맡겨보세요!
+</p>
+
+
+<!-- 메뉴 제외 기능 -->
+
+<section class="card">
+
+<h2>🚫 먹고 싶지 않은 메뉴 제외</h2>
+
+<p>어제 먹었거나 먹기 싫은 메뉴를 체크하세요.</p>
+
+<div class="options" id="options"></div>
+
+</section>
+
+
+<!-- 룰렛 -->
+
+<section class="card center">
+
+<h2>🎰 저녁 메뉴 룰렛</h2>
+
+<div class="wheel-container">
+
+<div class="pointer">▼</div>
+
+<canvas
+    id="wheel"
+    width="600"
+    height="600">
+</canvas>
+
+</div>
+
+<button id="spinButton" onclick="spin()">
+🎲 룰렛 돌리기
+</button>
+
+<div class="result" id="result" aria-live="polite">
+어떤 메뉴가 나올까요?
+</div>
+
+
+<!-- 맛집 지도 연결 -->
+
+<div class="map-links" id="mapLinks" hidden>
+
+<a
+    class="map-link"
+    id="naverMap"
+    href="https://map.naver.com/p/"
+    target="_blank"
+    rel="noopener noreferrer">
+
+📍 네이버 지도에서 맛집 찾기
+
+</a>
+
+<a
+    class="map-link"
+    id="googleMap"
+    href="https://www.google.co.kr/maps/?hl=ko"
+    target="_blank"
+    rel="noopener noreferrer">
+
+🌍 구글 지도에서 맛집 찾기
+
+</a>
+
+</div>
+
+<p class="map-description" id="mapDescription" hidden>
+선택된 메뉴의 맛집을 지도에서 검색할 수 있어요.
+</p>
+
+</section>
+
+
+<!-- 최근 결과 기록 -->
+
+<section class="card">
+
+<h2>🕒 최근 5번의 결과</h2>
+
+<ol id="history">
+<li>아직 기록이 없습니다.</li>
+</ol>
+
+</section>
+
+
+<!-- 1/N 계산기 -->
+
+<section class="card">
+
+<h2>💰 1/N 계산기</h2>
+
+<div class="calculator">
+
+<label>
+총금액 (원)
+
+<input
+    type="number"
+    id="total"
+    min="0"
+    step="1"
+    placeholder="예: 30000">
+</label>
+
+<label>
+인원 (명)
+
+<input
+    type="number"
+    id="people"
+    min="1"
+    step="1"
+    placeholder="예: 3">
+</label>
+
+</div>
+
+<button onclick="calculate()">
+계산하기
+</button>
+
+<div
+    class="result"
+    id="calculation"
+    aria-live="polite">
+</div>
+
+</section>
+
+</div>
+
+
+<script>
+
+/* ==========================
+   1. 메뉴 설정
+========================== */
+
+const menus = [
+    "피자",
+    "치킨",
+    "마라탕",
+    "탕수육",
+    "햄버거",
+    "샌드위치"
+];
+
+const colors = [
+    "#ffb4a2",
+    "#ffdb9c",
+    "#f9eea4",
+    "#b9e4c9",
+    "#a8d8f0",
+    "#d9c2f2"
+];
+
+const canvas = document.getElementById("wheel");
+
+const ctx = canvas.getContext("2d");
+
+const excluded = new Set();
+
+let rotation = 0;
+
+let spinning = false;
+
+let history = [];
+
+let audioContext;
+
+
+/* ==========================
+   2. 메뉴 제외 체크박스
+========================== */
+
+const options = document.getElementById("options");
+
+menus.forEach(menu => {
+
+    const label = document.createElement("label");
+
+    const checkbox = document.createElement("input");
+
+    checkbox.type = "checkbox";
+
+    checkbox.addEventListener("change", () => {
+
+        if (checkbox.checked) {
+            excluded.add(menu);
+        } else {
+            excluded.delete(menu);
+        }
+
+        drawWheel();
+
+        updateButton();
+
+    });
+
+    label.appendChild(checkbox);
+
+    label.appendChild(
+        document.createTextNode(" " + menu)
+    );
+
+    options.appendChild(label);
+
+});
+
+
+function activeMenus() {
+
+    return menus.filter(
+        menu => !excluded.has(menu)
+    );
+
+}
+
+
+function updateButton() {
+
+    document.getElementById("spinButton").disabled =
+        spinning || activeMenus().length === 0;
+
+}
+
+
+/* ==========================
+   3. 룰렛 그리기
+========================== */
+
+function drawWheel() {
+
+    const active = activeMenus();
+
+    const center = 300;
+
+    const radius = 285;
+
+    ctx.clearRect(0, 0, 600, 600);
+
+    ctx.save();
+
+    ctx.translate(center, center);
+
+    ctx.rotate(rotation);
+
+    if (active.length === 0) {
+
+        ctx.beginPath();
+
+        ctx.arc(
+            0,
+            0,
+            radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle = "#dce3ed";
+
+        ctx.fill();
+
+        ctx.fillStyle = "#24324b";
+
+        ctx.textAlign = "center";
+
+        ctx.font = "bold 25px Arial";
+
+        ctx.fillText(
+            "메뉴를 선택하세요",
+            0,
+            0
+        );
+
+        ctx.restore();
+
+        return;
+    }
+
+    const sector =
+        Math.PI * 2 / active.length;
+
+    active.forEach((menu, index) => {
+
+        const start =
+            -Math.PI / 2 + index * sector;
+
+        const end = start + sector;
+
+        ctx.beginPath();
+
+        ctx.moveTo(0, 0);
+
+        ctx.arc(
+            0,
+            0,
+            radius,
+            start,
+            end
+        );
+
+        ctx.closePath();
+
+        ctx.fillStyle =
+            colors[menus.indexOf(menu)];
+
+        ctx.fill();
+
+        ctx.strokeStyle = "white";
+
+        ctx.lineWidth = 4;
+
+        ctx.stroke();
+
+        ctx.save();
+
+        ctx.rotate(start + sector / 2);
+
+        ctx.fillStyle = "#24324b";
+
+        ctx.textAlign = "center";
+
+        ctx.textBaseline = "middle";
+
+        ctx.font = "bold 30px Arial";
+
+        ctx.fillText(
+            menu,
+            radius * 0.62,
+            0
+        );
+
+        ctx.restore();
+
+    });
+
+    ctx.beginPath();
+
+    ctx.arc(
+        0,
+        0,
+        35,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fillStyle = "#324E90";
+
+    ctx.fill();
+
+    ctx.restore();
+
+}
+
+
+/* ==========================
+   4. 효과음
+========================== */
+
+function playTone(frequency, duration, delay = 0) {
+
+    try {
+
+        audioContext =
+            audioContext ||
+            new (
+                window.AudioContext ||
+                window.webkitAudioContext
+            )();
+
+        const oscillator =
+            audioContext.createOscillator();
+
+        const gain =
+            audioContext.createGain();
+
+        const start =
+            audioContext.currentTime + delay;
+
+        oscillator.type = "sine";
+
+        oscillator.frequency.value =
+            frequency;
+
+        gain.gain.setValueAtTime(
+            0.0001,
+            start
+        );
+
+        gain.gain.exponentialRampToValueAtTime(
+            0.09,
+            start + 0.02
+        );
+
+        gain.gain.exponentialRampToValueAtTime(
+            0.0001,
+            start + duration
+        );
+
+        oscillator.connect(gain);
+
+        gain.connect(
+            audioContext.destination
+        );
+
+        oscillator.start(start);
+
+        oscillator.stop(
+            start + duration + 0.01
+        );
+
+    } catch (error) {
+
+        console.log(
+            "오디오 재생 불가:",
+            error
+        );
+
+    }
+
+}
+
+
+/* ==========================
+   5. 룰렛 회전
+========================== */
+
+function spin() {
+
+    const active = activeMenus();
+
+    if (
+        spinning ||
+        active.length === 0
+    ) return;
+
+    spinning = true;
+
+    updateButton();
+
+    document.querySelectorAll(
+        "#options input"
+    ).forEach(input => {
+
+        input.disabled = true;
+
+    });
+
+    document.getElementById(
+        "mapLinks"
+    ).hidden = true;
+
+    document.getElementById(
+        "mapDescription"
+    ).hidden = true;
+
+    document.getElementById(
+        "result"
+    ).textContent =
+        "🎵 룰렛이 돌아가고 있어요!";
+
+    const chosen =
+        Math.floor(
+            Math.random() * active.length
+        );
+
+    const sector =
+        Math.PI * 2 / active.length;
+
+    const target =
+        -(chosen + 0.5) * sector;
+
+    const normalize = angle =>
+        (
+            (angle % (Math.PI * 2)) +
+            Math.PI * 2
+        ) % (Math.PI * 2);
+
+    const extra =
+        normalize(target - rotation);
+
+    const startRotation = rotation;
+
+    const endRotation =
+        startRotation +
+        Math.PI * 2 * 6 +
+        extra;
+
+    const duration = 3500;
+
+    const startTime =
+        performance.now();
+
+
+    /* 회전 효과음 */
+
+    for (let i = 0; i < 10; i++) {
+
+        playTone(
+            520 + (i % 4) * 110,
+            0.13,
+            i * 0.17
+        );
+
+    }
+
+
+    function animate(now) {
+
+        const progress =
+            Math.min(
+                1,
+                (now - startTime) / duration
+            );
+
+        const easing =
+            1 - Math.pow(
+                1 - progress,
+                3
+            );
+
+        rotation =
+            startRotation +
+            (endRotation - startRotation) *
+            easing;
+
+        drawWheel();
+
+        if (progress < 1) {
+
+            requestAnimationFrame(
+                animate
+            );
+
+        } else {
+
+            rotation =
+                normalize(endRotation);
+
+            drawWheel();
+
+            const selected =
+                active[chosen];
+
+            document.getElementById(
+                "result"
+            ).textContent =
+                "🎉 오늘 저녁은 " +
+                selected +
+                "!";
+
+            addHistory(selected);
+
+            updateMaps(selected);
+
+            playTone(660, 0.25);
+
+            playTone(880, 0.45, 0.22);
+
+            spinning = false;
+
+            document.querySelectorAll(
+                "#options input"
+            ).forEach(input => {
+
+                input.disabled = false;
+
+            });
+
+            updateButton();
+
+        }
+
+    }
+
+    requestAnimationFrame(animate);
+
+}
+
+
+/* ==========================
+   6. 최근 5번 결과
+========================== */
+
+function addHistory(menu) {
+
+    history.unshift(menu);
+
+    history = history.slice(0, 5);
+
+    const list =
+        document.getElementById(
+            "history"
+        );
+
+    list.replaceChildren();
+
+    history.forEach(item => {
+
+        const li =
+            document.createElement("li");
+
+        li.textContent = item;
+
+        list.appendChild(li);
+
+    });
+
+}
+
+
+/* ==========================
+   7. 네이버 지도 + 구글 지도
+   맛집 자동 검색 기능
+========================== */
+
+function updateMaps(menu) {
+
+    /*
+      룰렛에서 선택된 메뉴를
+      검색어로 자동 변환
+
+      예:
+      피자 → 피자 맛집
+      치킨 → 치킨 맛집
+      마라탕 → 마라탕 맛집
+    */
+
+    const searchText =
+        menu + " 맛집";
+
+    const encodedQuery =
+        encodeURIComponent(searchText);
+
+
+    /*
+      네이버 지도
+
+      기본 주소:
+      https://map.naver.com/p/
+
+      검색 주소:
+      https://map.naver.com/p/search/검색어
+    */
+
+    const naverURL =
+        "https://map.naver.com/p/search/" +
+        encodedQuery;
+
+
+    /*
+      구글 지도
+
+      기본 주소:
+      https://www.google.co.kr/maps/?hl=ko
+
+      검색 주소:
+      https://www.google.co.kr/maps/search/?api=1&query=검색어&hl=ko
+    */
+
+    const googleURL =
+        "https://www.google.co.kr/maps/search/?api=1&query=" +
+        encodedQuery +
+        "&hl=ko";
+
+
+    /*
+      지도 버튼에 검색 URL 연결
+    */
+
+    const naverMap =
+        document.getElementById(
+            "naverMap"
+        );
+
+    const googleMap =
+        document.getElementById(
+            "googleMap"
+        );
+
+    naverMap.href = naverURL;
+
+    googleMap.href = googleURL;
+
+
+    /*
+      지도 버튼 표시
+    */
+
+    document.getElementById(
+        "mapLinks"
+    ).hidden = false;
+
+
+    /*
+      검색 안내 문구 표시
+    */
+
+    const description =
+        document.getElementById(
+            "mapDescription"
+        );
+
+    description.textContent =
+        "🔎 '" +
+        searchText +
+        "' 검색 결과를 지도에서 확인하세요!";
+
+    description.hidden = false;
+
+}
+
+
+/* ==========================
+   8. 1/N 계산기
+========================== */
+
+function calculate() {
+
+    const totalInput =
+        document.getElementById(
+            "total"
+        ).value;
+
+    const peopleInput =
+        document.getElementById(
+            "people"
+        ).value;
+
+    const total =
+        Number(totalInput);
+
+    const people =
+        Number(peopleInput);
+
+    const result =
+        document.getElementById(
+            "calculation"
+        );
+
+    if (
+        totalInput.trim() === "" ||
+        peopleInput.trim() === "" ||
+        !Number.isSafeInteger(total) ||
+        total < 0 ||
+        !Number.isSafeInteger(people) ||
+        people < 1
+    ) {
+
+        result.textContent =
+            "금액은 0원 이상, 인원은 1명 이상의 정수로 입력하세요.";
+
+        return;
+
+    }
+
+    const amount =
+        Math.ceil(total / people);
+
+    result.textContent =
+        "💵 1인당 약 " +
+        amount.toLocaleString("ko-KR") +
+        "원 (원 단위 올림)";
+
+}
+
+
+/* ==========================
+   9. 초기 실행
+========================== */
+
+drawWheel();
+
+updateButton();
+
+</script>
+
+</body>
+</html>
